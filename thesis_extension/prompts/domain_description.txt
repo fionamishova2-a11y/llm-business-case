@@ -1,0 +1,6 @@
+A baggage handling system moves each bag from entry to the aircraft over a network of conveyors.
+- Most bags enter the system at check-in. Bags are then screened for security at one or more screening levels.
+- Sorters read each bag's label and direct it towards the chute assigned to its flight. A chute collects the bags of one flight so that they can be loaded.
+- Early-baggage storage is a buffer for bags that are handed in long before their flight. It holds them and releases them later. A bag in storage can be recorded at several storage locations.
+- Loading onto the aircraft is the last step of a bag's journey in the system.
+- The scheduled departure time comes from the flight schedule and can differ from the real departure.
