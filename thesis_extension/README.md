@@ -41,3 +41,25 @@ Inject and Control rule texts are `domain_rules_time.txt` and `domain_rules_irre
 7. `python paired_lstm_vs_llm.py ...` for the exploratory LSTM and Markov comparisons.
 
 Confirmatory family: Inject vs Control and Inject vs Base, on all prefixes and the five lead-time buckets (12 tests per model). Everything else is exploratory.
+
+## December update: weighted evaluation, lookup test, remaining time
+No data, API keys, sample ids or predictions are in this repository; every command below runs inside the approved environment.
+
+| Folder | File | Purpose |
+|---|---|---|
+| preprocessing | `preprocess_bhs.py` | builds `cleaned_log.csv` from the raw log |
+| lstm | `lstm_loc_x.py` | context-aware LSTM (`--time --lead --loc --case --eng`, optional class weights) |
+| lstm | `mt_lstm.py` | multi-task LSTM (next activity + remaining time) |
+| llm | `lookup_sample.py` | lookup tables (last activity, +previous, +lead, +airline, +airport, ...) trained on 1-15 Feb only; asserts that the sample labels equal those in `test_predictions.csv`; writes `llm_predictions_lk_<scheme>.csv` |
+| llm | `build_flight_stats.py`, `build_llm_inputs.py`, `make_flight_context.py` | airport statistics block and flight-context inputs for the LLM prompts |
+| llm | `nap_error_analysis.py` | error analysis of the next-activity predictions |
+| analysis | `nap_weighted.py` | population-weighted accuracy (weight N_s/n_s per stratum) with a stratified, case-clustered bootstrap and paired differences |
+| remaining_time | `rt_*.py`, `test_eng_causal.py` | remaining-time task: prefix table, baselines, LSTM, LLM runner (`rt_llm.py`, incl. lead-aware demonstrations `--demo-mode last_lead --k K`), weighted scoring (`rt_weighted.py`), causality test of the engineered features |
+
+Order of use for the weighted tables:
+1. `python lookup_sample.py --log cleaned_log.csv --dir <folder with test_predictions.csv and llm_sample_ids.csv> --out-dir <same>`
+2. `python nap_weighted.py ...` with `--models "Lookup=llm_predictions_lk_{c}.csv" "DeepSeek=llm_predictions_ds_{c}.csv" --conds ...` (run `python nap_weighted.py --help` for all arguments).
+3. Remaining time: `python rt_demopool.py --log cleaned_log.csv --out-dir rt_out --n 30000`, then `python rt_llm.py --backend deepseek --model deepseek-flash --cond base --lead --demo-mode last_lead --k 32 --tag <tag>`, then `python rt_weighted.py --log cleaned_log.csv --out-dir rt_out --systems "name=file" ... --ref <name> --n-boot 1000 --seed 42`.
+
+Strata for the weights: rare (True/False) x lead bucket (after_dep <= 0 h, tight (0,1], normal (1,3], early (3,6], very_early > 6 h); the population counts are computed from the test split by the scripts and cached in `rt_pop_strata.json`.
+The scripts that were updated in December replace earlier copies; `lstm_loc.py` is kept for the November results.
