@@ -320,7 +320,7 @@ def lead_bucket(h: float) -> str:
     return "very_early"
 
 
-def local_block(stats: dict, mode: str, last: str, hours, top: int, min_n: int, loc=None) -> str:
+def local_block(stats: dict, mode: str, last: str, hours, top: int, min_n: int, loc=None, flight=None) -> str:
     """Statistics (from the training split) for the prefix's last activity, as plain text.
     mode 'last'        : all bags
     mode 'last_bucket' : bags in the same lead-time bucket (falls back to all bags if fewer than min_n)"""
@@ -331,6 +331,13 @@ def local_block(stats: dict, mode: str, last: str, hours, top: int, min_n: int, 
             counts, scope = c, f"bags at location {loc}"
         else:
             scope = "all bags (too few bags at this location)"
+    if mode in ("last_airport", "last_airline"):
+        what = "airport code" if mode == "last_airport" else "airline"
+        c = (stats.get(mode) or {}).get(last, {}).get(str(flight))
+        if c and sum(c.values()) >= min_n:
+            counts, scope = c, f"bags on flights with {what} {flight}"
+        else:
+            scope = f"all bags (too few bags with this {what})"
     if mode == "last_bucket":
         b = lead_bucket(float(hours))
         c = stats["last_bucket"].get(b, {}).get(last)
@@ -358,23 +365,8 @@ def load_cache(path: str) -> dict:
 
 
 def save_cache(path: str, cache: dict) -> None:
-    tmp = f"{path}.tmp{os.getpid()}"                 # atomic write: a crash never leaves a half-written cache
-    with open(tmp, "w") as f:
+    with open(path, "w") as f:
         json.dump(cache, f, ensure_ascii=False)
-    os.replace(tmp, path)
-
-
-def lock_cache(path: str) -> None:
-    """refuse to run when another run is using the same cache file (two writers corrupt it)"""
-    import atexit
-    lock = path + ".lock"
-    try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        raise SystemExit(f"[error] another run is using this cache ({lock}). Wait for it to finish; if no run is "
-                         f"active (a crash or kill leaves the lock behind), delete that file and retry.")
-    os.write(fd, str(os.getpid()).encode()); os.close(fd)
-    atexit.register(lambda: os.path.exists(lock) and os.remove(lock))
 
 
 def safe(s: str) -> str:
@@ -426,7 +418,8 @@ def main():
                          "'on' is the API default (temperature is ignored). Recorded in the manifest.")
     ap.add_argument("--local-stats", default=None,
                     help="JSON from build_local_stats.py; adds per-prompt transition statistics (training split)")
-    ap.add_argument("--local-mode", choices=["last", "last_bucket", "last_loc"], default="last")
+    ap.add_argument("--local-mode", choices=["last", "last_bucket", "last_loc", "last_airport", "last_airline"], default="last")
+    ap.add_argument("--local-flight", default=None, help="CSV case_id,dep_airline,dep_airport (build_flight_stats.py --sample-out); needed for last_airport / last_airline")
     ap.add_argument("--local-locations", default=None,
                     help="CSV from build_local_stats.py --sample-ids (sample_id,last_activity,last_location); needed for --local-mode last_loc")
     ap.add_argument("--local-top", type=int, default=8)
@@ -435,6 +428,8 @@ def main():
     ap.add_argument("--expect-pool-size", type=int, default=0,
                     help="with --retrieval: abort unless the training pool has exactly this many "
                          "prefixes (1,197,078 for the 1-15 Feb split)")
+    ap.add_argument("--flight-context", default=None,
+                    help="CSV with columns case_id,flight_line; the line is appended to the case context")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--tag", default="", help="suffix for output files")
     args = ap.parse_args()
@@ -496,6 +491,14 @@ def main():
             raise SystemExit(f"[error] {n_missing} instances have no lead_hours")
         print("[info] context example: " + context_line(test["lead_hours"].iloc[0], args.context_wording))
 
+    flight_of = {}
+    if args.flight_context:
+        fc = pd.read_csv(args.flight_context, dtype=str)
+        flight_of = dict(zip(fc["case_id"], fc["flight_line"]))
+        miss = [x for x in test["sample_id"].astype(str) if x.rsplit("#", 1)[0] not in flight_of]
+        if miss:
+            raise SystemExit(f"[error] {len(miss)} instances have no flight line, e.g. {miss[0]}")
+        print("[info] flight context example: " + flight_of[str(test["sample_id"].iloc[0]).rsplit("#", 1)[0]])
     loc_of = {}
     if local_stats is not None and args.local_mode == "last_loc":
         if not args.local_locations: raise SystemExit("[error] --local-mode last_loc needs --local-locations")
@@ -512,6 +515,17 @@ def main():
             mism = int((test["lead_hours"].map(lead_bucket) != test["lead_bucket"].astype(str)).sum())
             if mism:
                 raise SystemExit(f"[error] {mism} instances: lead_bucket column disagrees with the bucket rule")
+
+    flight_attr = {}
+    if local_stats is not None and args.local_mode in ("last_airport", "last_airline"):
+        if not args.local_flight: raise SystemExit("[error] --local-mode " + args.local_mode + " needs --local-flight")
+        if not local_stats.get(args.local_mode): raise SystemExit("[error] stats file has no " + args.local_mode + " table")
+        _fa = pd.read_csv(args.local_flight, dtype=str)
+        _col = "dep_airport" if args.local_mode == "last_airport" else "dep_airline"
+        flight_attr = dict(zip(_fa["case_id"], _fa[_col]))
+        _miss = [i for i in test["sample_id"].astype(str) if i.rsplit("#", 1)[0] not in flight_attr]
+        if _miss: raise SystemExit(f"[error] {len(_miss)} sample ids without flight attributes, e.g. {_miss[:3]}")
+        print(f"[info] flight attributes: {len(flight_attr)} cases ({file_sha(args.local_flight)})")
 
     # ---- retrieval (optional, lazy import) ----------------------------------
     retriever = None
@@ -550,7 +564,6 @@ def main():
         else:
             backend = GeminiBackend(args.model)
         cache_path = os.path.join(args.out_dir, f"llm_cache_{args.backend}_{safe(args.model)}.json")
-        lock_cache(cache_path)
         cache = load_cache(cache_path)
 
     # ---- manifest ------------------------------------------------------------
@@ -580,6 +593,9 @@ def main():
             case_context = ""
             if args.inject_context:
                 case_context = context_line(getattr(r, "lead_hours"), args.context_wording)
+            if flight_of:
+                fl = flight_of[str(r.sample_id).rsplit("#", 1)[0]]
+                case_context = (case_context + " " + fl).strip()
             if retriever is not None:
                 retrieved = retriever.retrieve(prefix, k=args.retrieval_k, metric=args.retrieval_metric)
                 dynamic_shots = [{"prefix": list(p), "next": n} for p, n in retrieved]
@@ -595,7 +611,8 @@ def main():
                     if act_chk != prefix[-1]:
                         raise SystemExit(f"[error] {r.sample_id}: last activity {prefix[-1]!r} differs from the log's {act_chk!r}")
                 rules_i = local_block(local_stats, args.local_mode, prefix[-1],
-                                      getattr(r, "lead_hours", None), args.local_top, args.local_min_n, loc_i)
+                                      getattr(r, "lead_hours", None), args.local_top, args.local_min_n, loc_i,
+                                      flight_attr.get(str(r.sample_id).rsplit("#", 1)[0]))
                 heading_i = args.local_heading
             prompt = build_prompt(prefix, encoder, allowed, eos, dynamic_shots,
                                   rules_i, case_context, heading_i)

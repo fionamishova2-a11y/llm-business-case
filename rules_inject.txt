@@ -1,0 +1,11 @@
+
+- Each bag has a scheduled departure time. A bag that enters the system long before
+  its departure is "early"; one that enters close to departure is "tight".
+- Bags arriving more than about 6 hours before departure are usually held in
+  early-baggage storage (the Earlybag buffer) and may stay there for a long time,
+  cycling through buffer steps, before being released towards a sorter.
+- The earlier a bag arrives relative to its flight, the more likely it is to pass
+  through the early-baggage buffer and the longer its overall path tends to be.
+- As departure approaches, a buffered bag is released from storage and proceeds
+  through screening and sorting toward its chute and loading.
+- After loading, the case ends.

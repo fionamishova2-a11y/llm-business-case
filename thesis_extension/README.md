@@ -63,3 +63,9 @@ Order of use for the weighted tables:
 
 Strata for the weights: rare (True/False) x lead bucket (after_dep <= 0 h, tight (0,1], normal (1,3], early (3,6], very_early > 6 h); the population counts are computed from the test split by the scripts and cached in `rt_pop_strata.json`.
 The scripts that were updated in December replace earlier copies; `lstm_loc.py` is kept for the November results.
+
+### Correction (December): airport / airline statistics and flight context in the LLM runner
+`llm/llm_predictor_patched.py` now includes `--local-mode last_airport|last_airline` (with `--local-flight`, from `build_flight_stats.py --sample-out`) and `--flight-context` (CSV from `make_flight_context.py`). Example for the airport-statistics condition:
+`python llm_predictor_patched.py --out-dir nap_w_all --backend deepseek --model deepseek-flash --deepseek-thinking off --sample 1000 --demo-mode balanced --shots 8 --workers 8 --local-stats flight_stats.json --local-mode last_airport --local-flight sample_flight.csv --tag ds_airport`
+(the exact file names written by `build_flight_stats.py` are printed by the script). `rules_inject.txt` is the original Inject text (6 h threshold) and `rules_inject_v2.txt` the corrected rule (4-5 h).
+Note: `lstm/mt_lstm.py` in this repository contains the model/training block once; a copy of the script that was edited in the Kaggle notebook contained it twice (the notebook then trained twice and the second run overwrote the outputs). Re-run from this version for a clean result.
