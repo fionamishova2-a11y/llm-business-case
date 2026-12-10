@@ -9,7 +9,7 @@ ap.add_argument("--log", required=True); ap.add_argument("--sample-ids", require
 ap.add_argument("--out", default="flight_stats.json"); ap.add_argument("--sample-out", default="sample_flight.csv")
 a = ap.parse_args()
 C, A, T = "case:concept:name", "concept:name", "time:timestamp"
-df = pd.read_csv(a.log, usecols=[C, A, T, "dep_airline", "dep_airport"], dtype={"dep_airline": str, "dep_airport": str})
+df = pd.read_csv(a.log, usecols=[C, A, T, "dep_airline", "dep_airport"], dtype={C: str, "dep_airline": str, "dep_airport": str})   # case ids as text, to match the sample ids
 df["dep_airline"] = df["dep_airline"].str.strip(); df["dep_airport"] = df["dep_airport"].str.strip()
 df["t"] = pd.to_datetime(df[T])
 df = df.sort_values([C, "t"], kind="stable").reset_index(drop=True)
