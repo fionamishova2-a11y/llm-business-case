@@ -54,7 +54,7 @@ No data, API keys, sample ids or predictions are in this repository; every comma
 | llm | `build_flight_stats.py`, `build_llm_inputs.py`, `make_flight_context.py` | airport statistics block and flight-context inputs for the LLM prompts |
 | llm | `nap_error_analysis.py` | error analysis of the next-activity predictions |
 | analysis | `nap_weighted.py` | population-weighted accuracy (weight N_s/n_s per stratum) with a stratified, case-clustered bootstrap and paired differences |
-| analysis | `agreement_check.py` | copying check: share of LLM answers (e.g. DeepSeek with airport statistics) that equal the answer of the count-based lookup built from the same statistics, overall and without fallback prompts; prints aggregates only |
+| analysis | `agreement_check.py` | copying check: share of LLM answers (e.g. DeepSeek with airport statistics) that equal the answer of the count-based lookup built from the same statistics, overall and for prompts without fallback; prints aggregates only |
 | remaining_time | `rt_*.py`, `test_eng_causal.py` | remaining-time task: prefix table, baselines, LSTM, LLM runner (`rt_llm.py`, incl. lead-aware demonstrations `--demo-mode last_lead --k K`), weighted scoring (`rt_weighted.py`), causality test of the engineered features |
 
 Order of use for the weighted tables:
@@ -71,4 +71,4 @@ The scripts that were updated in December replace earlier copies; `lstm_loc.py` 
 (the exact file names written by `build_flight_stats.py` are printed by the script). `rules_inject.txt` is the original Inject text (6 h threshold) and `rules_inject_v2.txt` the corrected rule (4-5 h).
 Note: `lstm/mt_lstm.py` in this repository contains the model/training block once; a copy of the script that was edited in the Kaggle notebook contained it twice (the notebook then trained twice and the second run overwrote the outputs). Re-run from this version for a clean result.
 
-Copying check (needs `own_table` in the lookup files, so rerun `lookup_sample.py` once): `python agreement_check.py --lookup llm_predictions_lk_last_airport.csv --llm llm_predictions_ds_airport.csv --truth test_predictions.csv`. `lookup_sample.py` now also writes an `own_table` column (True when the lookup row had at least `--min-n` training cases); `nap_weighted.py` ignores it.
+Copying check: `python agreement_check.py --lookup llm_predictions_lk_last_airport.csv --llm llm_predictions_ds_airport.csv --truth test_predictions.csv --prompts prompts_ds_airport.jsonl`. `rules_control.txt` holds the irrelevant statements of the Control condition (reconstructed from the prompt difference between Control and Inject).

@@ -1,0 +1,10 @@
+
+- Every bag carries a printed tag with a barcode that identifies its owner and flight.
+- Conveyor belts move bags between halls at a roughly constant mechanical speed.
+- Security screening checks the contents of each bag for prohibited items.
+- Handling staff wear high-visibility clothing and follow standard safety procedures.
+- Bags that are damaged in transit are set aside for manual inspection and repair.
+- Loading crews scan each bag again at the aircraft before it is placed in the hold.
+- The baggage system runs on electrical power with backup generators for reliability.
+- Maintenance teams inspect the conveyor motors and sensors on a regular schedule.
+- Each sorting hall is identified by a code and is connected to the others by links.
