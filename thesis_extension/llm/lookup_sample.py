@@ -57,5 +57,5 @@ for name, cols in S.items():
         use = (x["tot"].fillna(0) >= a.min_n).values
         pred = np.where(use, x["p"].values, sm["pb"].values); used = use.mean()
     pd.DataFrame({"sample_id": ids, "run": 0, "raw": [json.dumps({"next_activity": p}) for p in pred],
-                  "llm_pred_label": pred}).to_csv(os.path.join(a.out_dir, f"llm_predictions_lk_{name}.csv"), index=False)
+                  "llm_pred_label": pred, "own_table": (use if cols is not None else np.ones(len(sm), bool))}).to_csv(os.path.join(a.out_dir, f"llm_predictions_lk_{name}.csv"), index=False)
     print(f"{name:18s} own table used {used:.2f} | raw sample accuracy {np.mean(pred == y):.3f}")
