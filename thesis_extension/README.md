@@ -55,6 +55,7 @@ No data, API keys, sample ids or predictions are in this repository; every comma
 | llm | `nap_error_analysis.py` | error analysis of the next-activity predictions |
 | analysis | `nap_weighted.py` | population-weighted accuracy (weight N_s/n_s per stratum) with a stratified, case-clustered bootstrap and paired differences |
 | analysis | `agreement_check.py` | copying check: share of LLM answers (e.g. DeepSeek with airport statistics) that equal the answer of the count-based lookup built from the same statistics, overall and for prompts without fallback; prints aggregates only |
+| analysis | `chute_audit.py` | chute check (Section 6.8.1): how well the flight, airport or airline predicts the first chute of a bag, leave-one-out (the most common first chute of the other bags with the same key); prints counts and shares only, runs inside Kaggle on the raw log |
 | remaining_time | `rt_*.py`, `test_eng_causal.py` | remaining-time task: prefix table, baselines, LSTM, LLM runner (`rt_llm.py`, incl. lead-aware demonstrations `--demo-mode last_lead --k K`), weighted scoring (`rt_weighted.py`), causality test of the engineered features |
 
 Order of use for the weighted tables:
