@@ -320,10 +320,14 @@ def lead_bucket(h: float) -> str:
     return "very_early"
 
 
-def local_block(stats: dict, mode: str, last: str, hours, top: int, min_n: int, loc=None, flight=None) -> str:
+SWAP_INFO = {"last": None}   # (old top, new top) of the last local_block call when --local-swap-top is used
+
+
+def local_block(stats: dict, mode: str, last: str, hours, top: int, min_n: int, loc=None, flight=None, swap=False) -> str:
     """Statistics (from the training split) for the prefix's last activity, as plain text.
     mode 'last'        : all bags
     mode 'last_bucket' : bags in the same lead-time bucket (falls back to all bags if fewer than min_n)"""
+    SWAP_INFO["last"] = None
     counts, scope = stats["last"].get(last), "all bags"
     if mode == "last_loc":
         c = (stats.get("last_loc") or {}).get(last, {}).get(str(loc))
@@ -349,6 +353,10 @@ def local_block(stats: dict, mode: str, last: str, hours, top: int, min_n: int, 
         return f'After "{last}" there are no statistics in the training data.'
     tot = sum(counts.values())
     items = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    if swap and len(items) >= 2:       # counterfactual: the two most common activities exchange their names, the numbers stay
+        (a0, n0), (a1, n1) = items[0], items[1]
+        SWAP_INFO["last"] = (a0, a1)
+        items = [(a1, n0), (a0, n1)] + items[2:]
     shown, rest = items[:top], items[top:]
     parts = [f"{a}: {100.0 * n / tot:.1f}%" for a, n in shown]
     if rest:
@@ -422,6 +430,8 @@ def main():
     ap.add_argument("--local-flight", default=None, help="CSV case_id,dep_airline,dep_airport (build_flight_stats.py --sample-out); needed for last_airport / last_airline")
     ap.add_argument("--local-locations", default=None,
                     help="CSV from build_local_stats.py --sample-ids (sample_id,last_activity,last_location); needed for --local-mode last_loc")
+    ap.add_argument("--local-swap-top", action="store_true",
+                    help="counterfactual test: exchange the names of the two most common next activities in the statistics block (use a new --tag)")
     ap.add_argument("--local-top", type=int, default=8)
     ap.add_argument("--local-min-n", type=int, default=20)
     ap.add_argument("--local-heading", default="Historical statistics from the training data (1-15 February):")
@@ -586,7 +596,7 @@ def main():
         json.dump(manifest, f, indent=2, default=str)
 
     # ---- main loop -----------------------------------------------------------
-    rows, prompts_out, items = [], [], []
+    rows, prompts_out, items, swap_log = [], [], [], []
     for run in range(args.runs):
         for i, r in enumerate(test.itertuples(index=False)):
             prefix = str(r.prefix).split(" | ")
@@ -612,7 +622,10 @@ def main():
                         raise SystemExit(f"[error] {r.sample_id}: last activity {prefix[-1]!r} differs from the log's {act_chk!r}")
                 rules_i = local_block(local_stats, args.local_mode, prefix[-1],
                                       getattr(r, "lead_hours", None), args.local_top, args.local_min_n, loc_i,
-                                      flight_attr.get(str(r.sample_id).rsplit("#", 1)[0]))
+                                      flight_attr.get(str(r.sample_id).rsplit("#", 1)[0]), swap=args.local_swap_top)
+                if args.local_swap_top:
+                    sw = SWAP_INFO["last"]
+                    swap_log.append({"sample_id": str(r.sample_id), "old_top": sw[0] if sw else "", "new_top": sw[1] if sw else ""})
                 heading_i = args.local_heading
             prompt = build_prompt(prefix, encoder, allowed, eos, dynamic_shots,
                                   rules_i, case_context, heading_i)
@@ -688,6 +701,9 @@ def main():
             for e in retrieved_log:
                 f.write(json.dumps(e, ensure_ascii=False) + "\n")
         print(f"[info] wrote the retrieved demonstrations of each instance -> {rpath}")
+    if swap_log:
+        pd.DataFrame(swap_log).drop_duplicates("sample_id").to_csv(os.path.join(args.out_dir, f"swap_log{suffix}.csv"), index=False)
+        print(f"[info] wrote swap_log{suffix}.csv (the swapped pairs; no data of the log)")
     if args.dry_run:
         path = os.path.join(args.out_dir, f"prompts{suffix}.jsonl")
         with open(path, "w") as f:
