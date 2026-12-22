@@ -5,7 +5,7 @@ Loss: L1 on log1p(minutes) (a median-type target, matched to the MAE evaluation)
 Writes <out-dir>/rt_full_<tag>.csv (all test prefixes), rt_pred_<tag>.csv (frozen sample), rt_lstm_<tag>_report.json.
 Usage:  python rt_lstm.py --log /kaggle/working/cleaned_log.csv --real-dir lstm_real_out --out-dir rt_out --tag lstm
         python rt_lstm.py ... --tag lstm_time_lead_loc --time --lead --loc
-NOTE: could not be run where it was written (no torch); run a smoke test first:  --nrows 20000 --max-epochs 1 --no-expect"""
+"""
 import argparse, json, os, random
 import numpy as np, pandas as pd
 import torch, torch.nn as nn

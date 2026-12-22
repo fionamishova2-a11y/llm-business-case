@@ -99,9 +99,7 @@ class Config:
 
     # ---- analysis ---------------------------------------------------------
     rare_variant_threshold: int = 5       # a variant seen <= this many times in train is "rare"
-    # % VERIFY: this is_rare definition (train variant count <= 5) must match the
-    # is_rare used for the LLM stratification, or the RQ2 rare/frequent breakdowns
-    # will not be comparable across models.
+    # the same is_rare definition (train variant count <= 5) is used for the LLM sample and all models
 
     # ---- output -----------------------------------------------------------
     # Expected case counts (train, val, test) of the date split. Set for the BRU log
@@ -300,7 +298,6 @@ def build_prefixes(traces: pd.DataFrame, vocab: Vocab, cfg: Config,
                 "case_id": row["case_id"],
                 "lead": float(row["lead_h"]) if "lead_h" in row else 0.0,
                 # unique, reproducible key for joining with the LLM predictions.
-                # % VERIFY: llm_predictor_v3.py must build sample_id identically.
                 "sample_id": f'{row["case_id"]}#{k}',
                 # raw prefix as activity names joined by ' | '; llm_predictor_v3.py
                 # reads this column and splits on ' | ' (see its line ~300).

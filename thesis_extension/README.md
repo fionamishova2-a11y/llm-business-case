@@ -56,6 +56,7 @@ No data, API keys, sample ids or predictions are in this repository; every comma
 | analysis | `nap_weighted.py` | population-weighted accuracy (weight N_s/n_s per stratum) with a stratified, case-clustered bootstrap and paired differences |
 | analysis | `agreement_check.py` | copying check: share of LLM answers (e.g. DeepSeek with airport statistics) that equal the answer of the count-based lookup built from the same statistics, overall and for prompts without fallback; prints aggregates only |
 | analysis | `chute_audit.py` | chute check (Section 6.8.1): how well the flight, airport or airline predicts the first chute of a bag, leave-one-out (the most common first chute of the other bags with the same key); prints counts and shares only, runs inside Kaggle on the raw log |
+| analysis | `tie_check.py` | timestamp ties in the raw log: share of tied rows, tied groups with different activities (which pairs, in how many cases), and the order-dependent cleaning counts; prints counts and shares only |
 | analysis | `swap_check.py` | counterfactual copying test: run `llm_predictor_patched.py --local-swap-top` (the two most common next activities exchange their names in the statistics block) and compare with the run on the correct block; prints aggregates only |
 | remaining_time | `rt_*.py`, `test_eng_causal.py` | remaining-time task: prefix table, baselines, LSTM, LLM runner (`rt_llm.py`, incl. lead-aware demonstrations `--demo-mode last_lead --k K`), weighted scoring (`rt_weighted.py`), causality test of the engineered features |
 

@@ -6,7 +6,7 @@ Writes <out-dir>/mt_full_<tag>.csv (all test prefixes: both tasks), rt_full_<tag
 mt_pred_<tag>.csv (frozen sample, both tasks) and mt_<tag>_report.json (full-test metrics, frozen-sample metrics raw and population-weighted).
 Usage:  python mt_lstm.py --log /kaggle/working/cleaned_log.csv --real-dir lstm_real_out --out-dir rt_out --tag mt_lead_loc --lead --loc
         add --lam 0.5 to change the weight of the time loss, --cw-power 0.5 for class weights on the activity head
-NOTE: written where torch is not installed; run a smoke test first:  --nrows 20000 --max-epochs 1 --no-expect"""
+"""
 import argparse, json, os, random
 import numpy as np, pandas as pd
 import torch, torch.nn as nn

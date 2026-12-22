@@ -27,8 +27,7 @@ CFG = dict(
     act_col        = "concept:name",
     ts_col         = "time:timestamp",
 
-    # % VERIFY: exact column name of the scheduled departure attribute in the
-    # raw log. The script tries to auto-detect it; set explicitly if needed.
+    # name of the scheduled-departure column; None = detected automatically
     sched_dep_col  = None,
 
     rare_threshold = 500,     # rare := #cases(activity) < 500  -> 9 classes
@@ -36,7 +35,8 @@ CFG = dict(
     min_trace_len  = 2,       # after collapsing
     eos_token      = "[EOS]",
 
-    # % VERIFY: is_rare (trace-variant) threshold for RQ2 stratification.
+    # Descriptive column only: relative variant frequency over all cases. The rarity used in the
+    # analysis (a variant seen <= 5 times in the training split) is computed in lstm/lstm_loc_x.py.
     rare_variant_freq = 0.001,
 )
 
@@ -87,7 +87,7 @@ def main(cfg=CFG):
     bad_cases = bad[bad < cfg["neg_lead_cutoff_h"]].index
     df = df[~df[c].isin(bad_cases)].reset_index(drop=True)
     print(f"[neg-lead] cases removed (lead_h < {cfg['neg_lead_cutoff_h']}): "
-          f"{len(bad_cases)}")   # expect 3
+          f"{len(bad_cases)}")
 
     # --- step 4: collapse consecutive duplicates (keep first timestamp) -----
     same_case = df[c].eq(df[c].shift())
@@ -95,7 +95,7 @@ def main(cfg=CFG):
     keep = ~(same_case & same_act)
     removed = (~keep).sum()
     df = df[keep].reset_index(drop=True)
-    print(f"[collapse] consecutive-duplicate events removed: {removed:,}")  # expect 797,967
+    print(f"[collapse] consecutive-duplicate events removed: {removed:,}")
 
     # --- step 5: drop short traces (<2 events after collapsing) -------------
     sizes = df.groupby(c)[a].transform("size")
@@ -103,7 +103,7 @@ def main(cfg=CFG):
     short_cases = short[short < cfg["min_trace_len"]].index
     df = df[sizes >= cfg["min_trace_len"]].reset_index(drop=True)
     print(f"[short] traces <{cfg['min_trace_len']} events removed: "
-          f"{len(short_cases):,}")   # expect 10,418
+          f"{len(short_cases):,}")
     print(f"[short] after: events={len(df):,}  cases={df[c].nunique():,}")
 
     # --- step 6: remove rare classes (case-level) --------------------------
@@ -114,7 +114,7 @@ def main(cfg=CFG):
     df = df[~df[c].isin(cases_with_rare)].reset_index(drop=True)
     print(f"[rare] rare classes removed ({len(rare_acts)}): {list(rare_acts)}")
     print(f"[rare] cases removed: {len(cases_with_rare):,}  "
-          f"events removed: {ev_before - len(df):,}")   # expect 662 / 4,277
+          f"events removed: {ev_before - len(df):,}")
     print(f"[rare] vocabulary: -> {df[a].nunique()} real activities "
           f"(+1 EOS = {df[a].nunique()+1} prediction classes)")
     assert len(rare_acts) == 9, f"expected 9 rare classes, got {len(rare_acts)}"
